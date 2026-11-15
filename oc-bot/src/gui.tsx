@@ -1,4 +1,4 @@
-// Window part of hk-ui (./gui-experimental). Runs in every OpenCode Desktop window.
+// Window part of oc-bot (./gui-experimental). Runs in every OpenCode Desktop window.
 // Entry point: default-exports Plugin.define from the GUI SDK. Built with vite (see vite.config.ts).
 import { createResource, Show } from "solid-js"
 import { Command, MenuItem, Panel, Plugin, SettingsPage, type PanelTab } from "@opencode/plugin/gui"
@@ -193,17 +193,17 @@ export default Plugin.define({
       run: () => {
         void api()
           .reload()
-          .catch((err) => console.error("hk-ui reload failed", errorText(err)))
+          .catch((err) => console.error("oc-bot reload failed", errorText(err)))
       },
     }))
 
     ctx.add(SettingsPage, {
-      id: "hk-ui",
+      id: "oc-bot",
       icon: "server",
       get title() {
         return t("settings.title")
       },
-      entries: [{ id: "hk-ui-repo", title: t("settings.repo") }],
+      entries: [{ id: "oc-bot-repo", title: t("settings.repo") }],
       render: () => <SettingsView api={api} t={t} copy={copyText} />,
     })
 

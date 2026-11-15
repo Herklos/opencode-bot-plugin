@@ -9,7 +9,7 @@ import { buildCard, buildHealth, buildTree } from "../src/org/tree.ts"
 type Files = Record<string, string>
 
 async function makeRepo(files: Files): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), "hk-ui-org-"))
+  const root = await mkdtemp(join(tmpdir(), "oc-bot-org-"))
   for (const [rel, body] of Object.entries(files)) {
     const abs = join(root, rel)
     await mkdir(join(abs, ".."), { recursive: true })
@@ -203,7 +203,7 @@ test("an agent file without an org record is reported, not hidden", async () => 
 })
 
 test("a missing repo is one clear error, not a crash", async () => {
-  const m = await loadOrg("/nonexistent/hk-ui-test-repo")
+  const m = await loadOrg("/nonexistent/oc-bot-test-repo")
   assert.equal(m.repoExists, false)
   assert.equal(m.errors.length, 1)
   const h = buildHealth(m)

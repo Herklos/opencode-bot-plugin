@@ -15,7 +15,7 @@ after(async () => {
 type Files = Record<string, string>
 
 async function makeRepo(files: Files): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), "hk-ui-memory-"))
+  const root = await mkdtemp(join(tmpdir(), "oc-bot-memory-"))
   roots.push(root)
   for (const [rel, body] of Object.entries(files)) {
     const abs = join(root, rel)

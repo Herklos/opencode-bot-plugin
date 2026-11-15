@@ -1,4 +1,4 @@
-// Server part of hk-ui. Runs inside the OpenCode server. Owns all file reads and all
+// Server part of oc-bot. Runs inside the OpenCode server. Owns all file reads and all
 // session calls; the window only calls the RPC methods in ./rpc.ts.
 import { Plugin } from "@opencode/plugin"
 import { HkUi } from "./rpc.ts"
@@ -14,7 +14,7 @@ import { openRoom, registerRoomHooks } from "./features/rooms/rooms.ts"
 import { agenda } from "./features/agenda/agenda.ts"
 
 export default Plugin.define({
-  id: "hk-ui",
+  id: "oc-bot",
   async setup(ctx) {
     const repo = typeof ctx.options.orgRepo === "string" ? ctx.options.orgRepo : ""
 

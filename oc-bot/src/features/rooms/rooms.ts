@@ -187,14 +187,14 @@ async function register(deps: FeatureDeps): Promise<() => void> {
       )
     } catch (err) {
       // A failed hint must not block the user's prompt. Report it in the server log instead.
-      console.warn("hk-ui: room mention hint failed", err)
+      console.warn("oc-bot: room mention hint failed", err)
     }
   })
 
   let disposed: Promise<void> | undefined
   return () => {
     if (!disposed) {
-      disposed = hook.dispose().catch((err) => console.error("hk-ui: room hook dispose failed", err))
+      disposed = hook.dispose().catch((err) => console.error("oc-bot: room hook dispose failed", err))
     }
   }
 }

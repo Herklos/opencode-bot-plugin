@@ -35,7 +35,7 @@ const PathInput = z.object({ path: z.string().min(1) })
 const TeamInput = z.object({ team: z.string().min(1) })
 
 export const HkUi = Rpc.define({
-  id: "hk-ui",
+  id: "oc-bot",
   methods: {
     // core (v0)
     orgTree: {

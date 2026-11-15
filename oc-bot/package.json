@@ -1,5 +1,5 @@
 {
-  "name": "opencode-hk-ui",
+  "name": "opencode-oc-bot",
   "version": "0.1.0",
   "description": "Read-only bot roster and per-agent chat for OpenCode Desktop",
   "type": "module",

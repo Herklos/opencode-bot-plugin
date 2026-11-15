@@ -11,7 +11,7 @@ const SUNDAY_MORNING = new Date("2026-11-15T10:07:00Z")
 type Files = Record<string, string>
 
 async function makeRepo(files: Files): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), "hk-ui-agenda-"))
+  const root = await mkdtemp(join(tmpdir(), "oc-bot-agenda-"))
   for (const [rel, body] of Object.entries(files)) {
     const abs = join(root, rel)
     await mkdir(join(abs, ".."), { recursive: true })

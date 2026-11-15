@@ -1,4 +1,4 @@
-# Bot UI v0: `hk-ui` OpenCode plugin
+# Bot UI v0: `oc-bot` OpenCode plugin
 
 Status: plan, not started. Written 2026-11-15 against OpenCode v2.3.0.
 Scope: a read-only roster and one-to-one chat with each agent, inside OpenCode
@@ -40,7 +40,7 @@ separately but tested together:
 ```text
 opencode-bots/
 ├── docs/
-└── hk-ui/
+└── oc-bot/
     ├── package.json            exports: ".", "./rpc", "./gui-experimental"
         ├── src/
         │   ├── index.ts            server part: Plugin.define, RPC handlers, session logic
@@ -71,7 +71,7 @@ for this, since Desktop does not read it for GUI parts:
 // ~/.config/opencode/opencode.json
 {
   "plugins": [
-    { "package": "~/path/to/opencode-bots/hk-ui",
+    { "package": "~/path/to/opencode-bots/oc-bot",
       "options": { "orgRepo": "<agents-repo>" } }
   ]
 }
@@ -245,7 +245,7 @@ Keybinds: none by default.
 
 ### 6.6 Settings page
 
-`SettingsPage` with id `hk-ui`, title "HK agents", showing:
+`SettingsPage` with id `oc-bot`, title "HK agents", showing:
 
 - Repo path (from the option) and whether it exists.
 - `health`: counts of teams, agents, and errors.

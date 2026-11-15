@@ -1,4 +1,4 @@
-# hk-ui
+# oc-bot
 
 OpenCode plugin: a read-only roster of the agents repository in OpenCode
 Desktop, with one chat session per agent. Read-only: it never writes to the
@@ -40,14 +40,14 @@ load only from the global config):
 {
   "plugins": [
     {
-      "package": "<absolute path to>/opencode-bots/hk-ui",
+      "package": "<absolute path to>/opencode-bots/oc-bot",
       "options": { "orgRepo": "<absolute path to>/agents" }
     }
   ]
 }
 ```
 
-Check it loaded with `opencode api get /api/plugin` (look for `hk-ui`, status
+Check it loaded with `opencode api get /api/plugin` (look for `oc-bot`, status
 `active`, features `server`, `rpc`, `gui`).
 
 ## Use
