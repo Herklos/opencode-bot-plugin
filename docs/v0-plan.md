@@ -347,3 +347,68 @@ In priority order, each as its own plan:
 4. Agenda panel from `schedules/` once the schedules backend is chosen.
 5. Memory browser on `memory/agents/<id>/`.
 6. TUI part (`./tui`) with `/hk-agent` and `/hk-roster`.
+
+## 13. Implementation notes (built 2026-11-15)
+
+Status: v0 built and installed. Verified on OpenCode 2.3.0 by calling the RPC
+methods through the server API. The Desktop window was not checked visually;
+see "Not verified" below.
+
+### Spike answers (§10)
+
+1. **Navigation to a session:** no documented API. v0 does not navigate. Chat
+   shows the session title (`agent:<id>`) and the session appears in the list.
+2. **Agent at create time:** yes. `session.create` accepts `agent`, so there is no
+   separate `switchAgent` call.
+3. **Session list filter:** `session.list` accepts `search` and `directory`. The
+   code still matches the exact title on the page it gets back.
+4. **File watcher event:** not used. The server reloads plugin source on save
+   (observed in the log); org data reloads via the Reload button or the
+   `reload` RPC.
+5. **Panel key:** `ctx.layout.open(`${ctx.id}:roster`, session)` as documented.
+6. **Status dot:** not in v0.
+7. **Global config path:** the absolute path in `plugins` is accepted and the
+   plugin is listed as active.
+
+### Changes from the plan
+
+- **Agents are checked in the repo's location.** The plugin's own `ctx.agent.list()`
+  reads the plugin's location, which does not contain the repo's agents. The
+  check uses `{ location: { directory: orgRepo } }`. Found by testing, not from the
+  plan.
+- **RPC schemas are JSON Schema,** generated from zod with `z.toJSONSchema`. zod
+  objects did not satisfy the RPC typings in OpenCode 2.3.0. zod stays the source
+  of the TypeScript types.
+- **The agent card is shown inline** under the agent row, not as its own panel tab.
+  It needs no extra tab state; a tab per agent can come later.
+- **Card and org data are read per request from a cache.** Reload refreshes it.
+- **No `org.tree` `force` option.** `reload` replaces it.
+- **Settings page** is plain elements, not the app's `ui.Settings*` components.
+
+### Verified by calls
+
+- `health`: 2 teams, 6 agents, 18 workers, 0 errors on the real agents repo.
+- `orgTree`: Board with the primary agent; Growth with the chief and three
+  subteams.
+- `agentCard` for the Growth chief: description, model, reports-to, workers,
+  memory folder (missing, as expected), source files.
+- `agentOpen`: first call creates `agent:growth/chief` in the repo directory with
+  that agent; second call reuses it (`created: false`).
+- Unknown id: `not_found`. Agent OpenCode does not load: `agent_unavailable`.
+- Plugin state: `server`, `rpc`, `gui` features, status `active`.
+
+### Not verified
+
+- The Desktop side panel, the settings page, and the commands. The GUI bundle
+  is served to the app, but nobody has looked at it in Desktop yet.
+- The session list in Desktop showing the session with the agent selected.
+
+### Known gaps and follow-ups
+
+- No way to open the chat from the roster; the user finds `agent:<id>` in the
+  session list.
+- zod is bundled into the GUI file (about 100 KB). Precompute the JSON Schemas
+  at build time to drop it.
+- `opencode plugin list` does not show local plugins, only `opencode api get /api/plugin`
+  does.
+- The global config holds a plaintext API key next to this plugin entry.
