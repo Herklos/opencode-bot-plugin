@@ -37,17 +37,28 @@ function displayName(m: OrgModel, parsed: ParsedTitle): string {
   return m.teams.find((t) => t.id === parsed.target)?.name ?? parsed.target
 }
 
+// What a session is for oc-bot. A room is titled room:<team>. An agent chat is a session whose
+// agent is an org agent, the same rule that opens an agent's latest chat. OpenCode renames a chat
+// after its first message, so the title "agent:<id>" is only a fallback.
+export function chatTarget(m: OrgModel, row: { title?: string | null; agent?: string | null }): ParsedTitle | null {
+  const parsed = parseChatTitle(row.title)
+  if (parsed?.kind === "room") return parsed
+  if (row.agent && m.agents.has(row.agent)) return { kind: "agent", target: row.agent }
+  return parsed?.kind === "agent" ? parsed : null
+}
+
 export async function chatInfo(deps: FeatureDeps, live: Live, sessionID: string): Promise<ChatInfo> {
   const none: ChatInfo = { sessionID, kind: "none", target: null, name: null, state: "idle", workers: 0 }
-  let title: string | null | undefined
+  let row: { title?: string | null; agent?: string | null }
   try {
-    title = (await deps.ctx.session.get({ sessionID: sessionID as never })).title
+    const s = await deps.ctx.session.get({ sessionID: sessionID as never })
+    row = { title: s.title, agent: s.agent ? String(s.agent) : null }
   } catch {
     return none
   }
-  const parsed = parseChatTitle(title)
-  if (!parsed) return none
   const m = await deps.org()
+  const parsed = chatTarget(m, row)
+  if (!parsed) return none
   const liveAgent = parsed.kind === "agent" ? parsed.target : roomLead(m, parsed.target)
   const info = liveAgent ? live(liveAgent) : { state: "idle" as AgentState, workers: 0 }
   return {

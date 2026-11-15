@@ -75,3 +75,12 @@ test("chatInfo returns kind none for a plain or missing session", async () => {
   assert.equal(missing.kind, "none")
   assert.equal(missing.sessionID, "nope")
 })
+
+test("a chat renamed by OpenCode still belongs to its agent, by the session's agent", async () => {
+  const session = { id: "s9", title: "Greeting", agent: "growth/chief" }
+  const d = deps([], false)
+  d.ctx.session.get = async () => session as never
+  const info = await chatInfo(d, live, "s9")
+  assert.equal(info.kind, "agent")
+  assert.equal(info.target, "growth/chief")
+})

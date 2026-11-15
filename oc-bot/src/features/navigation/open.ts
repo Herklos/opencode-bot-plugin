@@ -40,3 +40,58 @@ export function openSessionInView(ctx: NavigationContext, sessionID: string): bo
   ctx.tabs.open({ server, id: sessionID }, { focus: true })
   return true
 }
+
+// The tab strip, as the switch needs it. The window's `ctx.tabs` has all of these.
+export interface SwitchContext extends NavigationContext {
+  readonly tabs: NavigationContext["tabs"] & {
+    list(): readonly ShellTab[]
+    focus(key: string): void
+    move(key: string, index: number): void
+    close(key: string): void
+  }
+}
+
+// The fields of a tab the switch reads. Matches the SDK's ShellTab.
+export interface ShellTab {
+  readonly key: string
+  readonly session: { readonly id: string } | undefined
+  readonly active: boolean
+}
+
+const WAIT_STEPS = 40
+const WAIT_MS = 25
+
+// Shows the session in the tab the user is on, instead of opening a tab beside it:
+// - a tab that already shows the session is focused;
+// - otherwise the session opens in a new tab, which takes the place of the active tab, and the
+//   active tab is closed. A closed tab stays in the app's recently closed list.
+// - with no active session tab (a draft, or none), the session simply opens.
+// Resolves to false when there is no session id or the built-in server is not listed yet.
+export async function switchSessionInView(ctx: SwitchContext, sessionID: string): Promise<boolean> {
+  if (!sessionID) return false
+  const server = builtinServerID(ctx.servers)
+  if (!server) return false
+
+  const existing = ctx.tabs.list().find((tab) => tab.session?.id === sessionID)
+  if (existing) {
+    ctx.tabs.focus(existing.key)
+    return true
+  }
+
+  const active = ctx.tabs.list().find((tab) => tab.active)
+  ctx.tabs.open({ server, id: sessionID }, { focus: true })
+  if (!active?.session) return true
+
+  // The new tab appears in the list after the write applies. Wait for it, then take the old tab's place.
+  let fresh: ShellTab | undefined
+  for (let i = 0; i < WAIT_STEPS && !fresh; i++) {
+    fresh = ctx.tabs.list().find((tab) => tab.session?.id === sessionID && tab.key !== active.key)
+    if (!fresh) await new Promise((resolve) => setTimeout(resolve, WAIT_MS))
+  }
+  if (!fresh) return true
+
+  const index = ctx.tabs.list().findIndex((tab) => tab.key === active.key)
+  if (index >= 0) ctx.tabs.move(fresh.key, index)
+  ctx.tabs.close(active.key)
+  return true
+}

@@ -186,6 +186,23 @@ export const ChatInfo = z.object({
   workers: z.number().int().nonnegative(),
 })
 
+// ---- previews (feature: previews) ----
+
+// One agent's latest chat in the roster: its last reply and when the chat last moved.
+export const AgentPreview = z.object({
+  id: z.string(),
+  sessionID: z.string().nullable(),
+  preview: z.string().nullable(),
+  updated: z.number().nullable(),
+})
+
+export const AgentPreviews = z.object({
+  items: z.array(AgentPreview),
+})
+
+export type AgentPreview = z.infer<typeof AgentPreview>
+export type AgentPreviews = z.infer<typeof AgentPreviews>
+
 // ---- avatars (feature: avatars) ----
 
 export const AgentAvatar = z.object({

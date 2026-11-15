@@ -8,6 +8,7 @@ import { z } from "zod"
 import {
   Agenda,
   AgentAvatar,
+  AgentPreviews,
   ChatInfo,
   AgentCard,
   ApprovalList,
@@ -137,6 +138,13 @@ export const HkUi = Rpc.define({
     chatInfo: {
       input: json(SessionInput),
       output: json(ChatInfo),
+    },
+
+    // previews (feature: previews)
+    previews: {
+      // No input: an empty schema accepts the missing input the window sends.
+      input: {},
+      output: json(AgentPreviews),
     },
 
     // agenda (feature: agenda)

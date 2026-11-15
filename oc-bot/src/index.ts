@@ -14,6 +14,8 @@ import { openRoom, registerRoomHooks } from "./features/rooms/rooms.ts"
 import { agenda } from "./features/agenda/agenda.ts"
 import { chatInfo, type Live } from "./features/chats/chats.ts"
 import { agentAvatar } from "./features/avatars/avatars.ts"
+import { ReplyBook, agentPreviews } from "./features/previews/previews.ts"
+import { startReplyFeed } from "./features/previews/feed.ts"
 
 export default Plugin.define({
   id: "oc-bot",
@@ -81,6 +83,13 @@ export default Plugin.define({
     }
 
     const live: Live = (agentID) => status.liveOf(agentID)
+
+    // Latest replies, kept across restarts. The feed records them as they finish.
+    const book = new ReplyBook(ctx.storage)
+    const stopReplies = startReplyFeed(
+      (signal) => ctx.event.subscribe({ types: ["session.text.ended"], signal }) as AsyncIterable<unknown>,
+      book,
+    )
 
     const registration = await ctx.rpc.register(HkUi, {
       async orgTree() {
@@ -173,6 +182,12 @@ export default Plugin.define({
         return agentAvatar(repo, input.id)
       },
 
+      async previews() {
+        const m = await current()
+        const agents = [...m.agents.keys()]
+        return { items: await agentPreviews({ session: sessions, book }, { agents, directory: repo }) }
+      },
+
       async chatInfo(raw) {
         const input = raw as { sessionID: string }
         return chatInfo(deps, live, input.sessionID)
@@ -182,6 +197,7 @@ export default Plugin.define({
     return () => {
       stopStatus()
       stopRooms()
+      stopReplies()
       return registration.dispose()
     }
   },

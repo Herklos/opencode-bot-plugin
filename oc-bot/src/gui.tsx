@@ -1,12 +1,13 @@
 // Window part of oc-bot (./gui-experimental). Runs in every OpenCode Desktop window.
 // Entry point: default-exports Plugin.define from the GUI SDK. Built with vite (see vite.config.ts).
 import { createResource, Show } from "solid-js"
-import { Command, ComposerPill, MenuItem, Panel, Plugin, SettingsPage, type PanelTab } from "@opencode/plugin/gui"
+import { Command, ComposerPill, MenuItem, Panel, Plugin, SettingsPage, Slot, type PanelTab } from "@opencode/plugin/gui"
 import { createChatPill } from "./features/chats/pill.ts"
+import { ChatHeader } from "./features/chats/header.tsx"
 import { HkUi } from "./rpc.ts"
 import { Roster, errorText, type Api } from "./gui/roster.tsx"
 import { AgendaView } from "./features/agenda/view.tsx"
-import { openSessionInView } from "./features/navigation/open.ts"
+import { openSessionInView, switchSessionInView } from "./features/navigation/open.ts"
 
 const copy = {
   en: {
@@ -23,6 +24,8 @@ const copy = {
     "settings.ok": "ok",
     "settings.problems": "problems",
     "roster.reload": "Reload",
+    "roster.search": "Search bots",
+    "roster.pinned": "Pinned bots",
     "chats.agent": "Agent",
     "chats.room": "Room",
     "pill.openRoster": "Open the roster",
@@ -135,6 +138,7 @@ export default Plugin.define({
           t={t}
           copy={copyText}
           openSession={(id) => openSessionInView(ctx, id)}
+          switchSession={(id) => switchSessionInView(ctx, id)}
           current={() => ctx.sessions.current()?.id}
         />
       ),
@@ -224,6 +228,19 @@ export default Plugin.define({
       },
     })
     ctx.add(ComposerPill, chat.pill)
+
+    // The name pill above the chat: the bot's face, name and state.
+    ctx.add(Slot, {
+      at: "session.header",
+      render: (input) => (
+        <ChatHeader
+          sessionID={() => input.session.id}
+          active={() => input.active}
+          api={api}
+          t={t}
+        />
+      ),
+    })
 
     ctx.add(SettingsPage, {
       id: "oc-bot",
