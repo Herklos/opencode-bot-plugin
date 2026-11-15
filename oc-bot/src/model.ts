@@ -175,6 +175,26 @@ export const Agenda = z.object({
   loadedAt: z.string(),
 })
 
+// ---- chats (feature: chats) ----
+
+export const ChatInfo = z.object({
+  sessionID: z.string(),
+  kind: z.enum(["agent", "room", "none"]),
+  target: z.string().nullable(),
+  name: z.string().nullable(),
+  state: AgentState,
+  workers: z.number().int().nonnegative(),
+})
+
+// ---- avatars (feature: avatars) ----
+
+export const AgentAvatar = z.object({
+  id: z.string(),
+  mime: z.string().nullable(),
+  // data: URL of the image, or null when the agent has no avatar file.
+  dataUrl: z.string().nullable(),
+})
+
 export type FileError = z.infer<typeof FileError>
 export type AgentKind = z.infer<typeof AgentKind>
 export type AgentRef = z.infer<typeof AgentRef>
@@ -197,3 +217,5 @@ export type LogBody = z.infer<typeof LogBody>
 export type RoomOpen = z.infer<typeof RoomOpen>
 export type ScheduleItem = z.infer<typeof ScheduleItem>
 export type Agenda = z.infer<typeof Agenda>
+export type ChatInfo = z.infer<typeof ChatInfo>
+export type AgentAvatar = z.infer<typeof AgentAvatar>

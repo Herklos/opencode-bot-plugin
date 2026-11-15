@@ -1,6 +1,6 @@
 // Find-or-create the room session for one team. Same shape as sessions.ts (agent chats),
 // with the room title and storage key. Pure logic over small ports, testable without OpenCode.
-import type { SessionPort, StoragePort } from "../../sessions.ts"
+import type { SessionPort, SessionRow, StoragePort } from "../../sessions.ts"
 
 const MAX_PAGES = 20
 
@@ -29,34 +29,31 @@ export async function findOrCreateRoom(
   const title = roomTitle(teamID)
   const key = roomStorageKey(teamID)
 
-  // 1. The id stored last time, if the session still exists.
-  const stored = await ports.storage.get(key)
-  if (typeof stored === "string" && stored) {
-    const existing = await ports.session.get(stored)
-    if (existing) return { sessionID: existing.id, created: false, title }
+  // 1. The most recently updated room session in the repo, so the button reopens the latest thread.
+  const latest = await latestByTitle(ports.session, directory, title)
+  if (latest) {
+    await ports.storage.set(key, latest.id)
+    return { sessionID: latest.id, created: false, title }
   }
 
-  // 2. A session with this title in the repo (e.g. after storage was cleared).
-  const found = await findByTitle(ports.session, directory, title)
-  if (found) {
-    await ports.storage.set(key, found.id)
-    return { sessionID: found.id, created: false, title }
-  }
-
-  // 3. Create it with the lead selected as the session agent.
+  // 2. None yet: create it with the lead selected as the session agent.
   const created = await ports.session.create({ title, agent: lead, directory })
   await ports.storage.set(key, created.id)
   return { sessionID: created.id, created: true, title }
 }
 
-async function findByTitle(port: SessionPort, directory: string, title: string) {
+// The most recently updated session with exactly this title. Ties keep the first seen.
+async function latestByTitle(port: SessionPort, directory: string, title: string) {
+  let best: SessionRow | undefined
   let cursor: unknown = undefined
   for (let i = 0; i < MAX_PAGES; i++) {
-    const page = await port.page({ directory, search: title, cursor })
-    const hit = page.data.find((s) => s.title === title)
-    if (hit) return hit
-    if (!page.next) return undefined
+    const page = await port.page({ directory, cursor })
+    for (const s of page.data) {
+      if (s.title !== title) continue
+      if (!best || (s.updated ?? 0) > (best.updated ?? 0)) best = s
+    }
+    if (!page.next) break
     cursor = page.next
   }
-  return undefined
+  return best
 }

@@ -1,16 +1,20 @@
-// Find-or-create the chat session for one agent. Pure logic over small ports so it
-// can be tested without a running OpenCode server.
+// Open the chat with one agent: the most recently updated session whose agent is that
+// agent in the repo directory; a new session only when there is none. Pure logic over
+// small ports so it can be tested without a running OpenCode server.
 
 export interface SessionRow {
   id: string
   title?: string | null
+  agent?: string | null
+  // Last update, in milliseconds since the epoch, when the port knows it.
+  updated?: number | null
 }
 
 export interface SessionPort {
   // Returns the session if it still exists, undefined if it does not.
   get(sessionID: string): Promise<SessionRow | undefined>
-  // One page of sessions in the directory whose title matches `search`.
-  page(input: { directory: string; search: string; cursor?: unknown }): Promise<{
+  // One page of sessions in the directory, newest first when the port supports it.
+  page(input: { directory: string; cursor?: unknown }): Promise<{
     data: SessionRow[]
     next?: unknown
   }>
@@ -39,6 +43,7 @@ export class AgentUnavailable extends Error {
   }
 }
 
+// How many pages of sessions to scan for an agent's latest chat.
 export const MAX_PAGES = 20
 
 export function sessionTitle(agentID: string): string {
@@ -60,34 +65,35 @@ export async function openAgentSession(
     throw new AgentUnavailable(agentID, "OpenCode has no agent with this id (its file may be invalid)")
   }
 
-  // 1. The id we stored last time, if the session still exists.
-  const stored = await deps.storage.get(storageKey(agentID))
-  if (typeof stored === "string" && stored) {
-    const existing = await deps.session.get(stored)
-    if (existing) return { sessionID: existing.id, created: false, title }
+  // 1. The latest chat with this agent, whatever its title.
+  const latest = await latestByAgent(deps.session, directory, agentID)
+  if (latest) {
+    await deps.storage.set(storageKey(agentID), latest.id)
+    return { sessionID: latest.id, created: false, title: latest.title ?? title }
   }
 
-  // 2. A session with this title in the directory (e.g. after storage was cleared).
-  const found = await findByTitle(deps.session, directory, title)
-  if (found) {
-    await deps.storage.set(storageKey(agentID), found.id)
-    return { sessionID: found.id, created: false, title }
-  }
-
-  // 3. Create it, with the agent already selected.
+  // 2. None yet: create the chat with the agent already selected.
   const created = await deps.session.create({ title, agent: agentID, directory })
   await deps.storage.set(storageKey(agentID), created.id)
   return { sessionID: created.id, created: true, title }
 }
 
-async function findByTitle(port: SessionPort, directory: string, title: string): Promise<SessionRow | undefined> {
+// The most recently updated session whose agent is `agentID`. Ties keep the first seen.
+export async function latestByAgent(
+  port: SessionPort,
+  directory: string,
+  agentID: string,
+): Promise<SessionRow | undefined> {
+  let best: SessionRow | undefined
   let cursor: unknown = undefined
   for (let i = 0; i < MAX_PAGES; i++) {
-    const page = await port.page({ directory, search: title, cursor })
-    const hit = page.data.find((s) => s.title === title)
-    if (hit) return hit
-    if (!page.next) return undefined
+    const page = await port.page({ directory, cursor })
+    for (const s of page.data) {
+      if (s.agent !== agentID) continue
+      if (!best || (s.updated ?? 0) > (best.updated ?? 0)) best = s
+    }
+    if (!page.next) break
     cursor = page.next
   }
-  return undefined
+  return best
 }

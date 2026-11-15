@@ -20,8 +20,8 @@ export function Approvals(props: {
   openSession: (sessionID: string) => boolean
 }): JSX.Element {
   const t = props.t
-  const [list, { refetch }] = createResource(() => props.api().approvalsList())
-  const [tree] = createResource(() => props.api().orgTree())
+  const [list, { refetch }] = createResource(() => props.api().approvalsList({}))
+  const [tree] = createResource(() => props.api().orgTree({}))
 
   // Requests answered from this panel leave the list at once, before the next poll confirms it.
   const [hidden, setHidden] = createSignal<ReadonlySet<string>>(new Set())

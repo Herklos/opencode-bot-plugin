@@ -76,8 +76,8 @@ function fakeCtx(opts: { agents?: string[]; sessions?: Array<{ id: string; title
         if (!s) throw new Error("not found")
         return s
       },
-      async list({ directory, search }: { directory: string; search: string }) {
-        const data = [...sessions.values()].filter((s) => s.directory === directory && s.title.includes(search))
+      async list({ directory }: { directory: string }) {
+        const data = [...sessions.values()].filter((s) => s.directory === directory)
         return { data, cursor: { next: undefined } }
       },
       async create({ title, agent, location }: { title: string; agent: string; location: { directory: string } }) {

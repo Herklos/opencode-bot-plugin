@@ -40,20 +40,24 @@ function sessionPort(ctx: PluginSetupCtx): SessionPort {
     async get(sessionID) {
       try {
         const s = await ctx.session.get({ sessionID: sessionID as never })
-        return { id: String(s.id), title: s.title ?? null }
+        return { id: String(s.id), title: s.title ?? null, agent: s.agent ? String(s.agent) : null, updated: toMs(s.time?.updated) }
       } catch {
         return undefined
       }
     },
-    async page({ directory, search, cursor }) {
+    async page({ directory, cursor }) {
       const page = await ctx.session.list({
         directory: directory as never,
-        search,
         limit: 100,
         cursor: cursor as never,
       })
       return {
-        data: page.data.map((s) => ({ id: String(s.id), title: s.title ?? null })),
+        data: page.data.map((s) => ({
+          id: String(s.id),
+          title: s.title ?? null,
+          agent: s.agent ? String(s.agent) : null,
+          updated: toMs(s.time?.updated),
+        })),
         next: page.cursor.next,
       }
     },
@@ -197,4 +201,9 @@ async function register(deps: FeatureDeps): Promise<() => void> {
       disposed = hook.dispose().catch((err) => console.error("oc-bot: room hook dispose failed", err))
     }
   }
+}
+
+function toMs(value: unknown): number | null {
+  const ms = new Date(typeof value === "number" || typeof value === "string" ? value : NaN).getTime()
+  return Number.isNaN(ms) ? null : ms
 }

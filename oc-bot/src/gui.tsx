@@ -1,7 +1,8 @@
 // Window part of oc-bot (./gui-experimental). Runs in every OpenCode Desktop window.
 // Entry point: default-exports Plugin.define from the GUI SDK. Built with vite (see vite.config.ts).
 import { createResource, Show } from "solid-js"
-import { Command, MenuItem, Panel, Plugin, SettingsPage, type PanelTab } from "@opencode/plugin/gui"
+import { Command, ComposerPill, MenuItem, Panel, Plugin, SettingsPage, type PanelTab } from "@opencode/plugin/gui"
+import { createChatPill } from "./features/chats/pill.ts"
 import { HkUi } from "./rpc.ts"
 import { Roster, errorText, type Api } from "./gui/roster.tsx"
 import { AgendaView } from "./features/agenda/view.tsx"
@@ -9,11 +10,11 @@ import { openSessionInView } from "./features/navigation/open.ts"
 
 const copy = {
   en: {
-    "panel.title": "HK agents",
-    "menu.open": "HK agents roster",
-    "command.open": "HK: open agents roster",
-    "command.reload": "HK: reload org files",
-    "settings.title": "HK agents",
+    "panel.title": "Bots",
+    "menu.open": "Bots roster",
+    "command.open": "Bots: open agents roster",
+    "command.reload": "Bots: reload org files",
+    "settings.title": "Bots",
     "settings.description": "Read-only view of the agents repository.",
     "settings.reload": "Reload org files",
     "settings.repo": "Repository",
@@ -22,21 +23,28 @@ const copy = {
     "settings.ok": "ok",
     "settings.problems": "problems",
     "roster.reload": "Reload",
+    "chats.agent": "Agent",
+    "chats.room": "Room",
+    "pill.openRoster": "Open the roster",
+    "pill.workers": "workers running",
+    "pill.waiting": "waiting for you",
+    "pill.noApprovals": "No approvals waiting",
     "roster.notInView": "Chat is ready. Find it in the session list:",
     "status.idle": "Idle",
     "status.working": "Working",
     "status.waiting": "Waiting",
     "status.failed": "Failed",
     "agenda.title": "Agenda",
-    "menu.agenda": "HK agents agenda",
-    "command.agenda": "HK: open agenda",
+    "menu.agenda": "Bots agenda",
+    "command.agenda": "Bots: open agenda",
     "roster.reloading": "Reloading…",
     "roster.reloaded": "Reloaded.",
     "roster.loading": "Loading…",
     "roster.opening": "Opening chat…",
     "roster.created": "Created chat",
     "roster.reused": "Opened chat",
-    "roster.chat": "Chat",
+    "roster.chat": "Open chat",
+    "roster.openChatHint": "Opens the latest chat with this agent. A new chat starts only when there is none.",
     "roster.errors": "Problems in the repo (the rest still loads):",
     "roster.unassigned": "Unassigned",
     "roster.incomplete": "incomplete",
@@ -53,6 +61,8 @@ const copy = {
     "card.missing": "missing",
     "card.source": "Agent file",
     "card.copyPath": "Copy file path",
+    "roster.workers": "Running or available workers for this agent",
+    "roster.workersShort": "workers",
     "approvals.title": "Approvals",
     "approvals.approve": "Approve",
     "approvals.deny": "Deny",
@@ -119,7 +129,15 @@ export default Plugin.define({
         icon: "file-tree",
       },
       list: (input) => (input.open.includes("roster") ? [tab] : []),
-      render: () => <Roster api={api} t={t} copy={copyText} openSession={(id) => openSessionInView(ctx, id)} />,
+      render: () => (
+        <Roster
+          api={api}
+          t={t}
+          copy={copyText}
+          openSession={(id) => openSessionInView(ctx, id)}
+          current={() => ctx.sessions.current()?.id}
+        />
+      ),
     })
 
     const agendaTab: PanelTab = {
@@ -192,10 +210,20 @@ export default Plugin.define({
       title: t("command.reload"),
       run: () => {
         void api()
-          .reload()
+          .reload({})
           .catch((err) => console.error("oc-bot reload failed", errorText(err)))
       },
     }))
+
+    const chat = createChatPill({
+      api,
+      t,
+      openRoster: () => {
+        const session = ctx.sessions.current()
+        if (session) ctx.layout.open(panelKey, session)
+      },
+    })
+    ctx.add(ComposerPill, chat.pill)
 
     ctx.add(SettingsPage, {
       id: "oc-bot",
@@ -207,12 +235,12 @@ export default Plugin.define({
       render: () => <SettingsView api={api} t={t} copy={copyText} />,
     })
 
-    return undefined
+    return () => chat.dispose()
   },
 })
 
 function SettingsView(props: { api: () => Api; t: (key: string) => string; copy: (text: string) => Promise<void> }) {
-  const [health, { refetch }] = createResource(() => 0, () => props.api().reload())
+  const [health, { refetch }] = createResource(() => 0, () => props.api().reload({}))
   const reload = async () => {
     await refetch()
   }

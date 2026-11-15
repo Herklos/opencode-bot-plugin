@@ -7,6 +7,8 @@ import { Rpc } from "@opencode/plugin/rpc"
 import { z } from "zod"
 import {
   Agenda,
+  AgentAvatar,
+  ChatInfo,
   AgentCard,
   ApprovalList,
   ApprovalReply,
@@ -25,7 +27,6 @@ type JsonSchema = Record<string, unknown>
 const json = (schema: z.ZodType): JsonSchema => z.toJSONSchema(schema, { io: "output" }) as JsonSchema
 
 const AgentIdInput = z.object({ id: z.string().min(1) })
-const NoInput = z.object({})
 const ApprovalReplyInput = z.object({
   sessionID: z.string().min(1),
   requestID: z.string().min(1),
@@ -33,13 +34,15 @@ const ApprovalReplyInput = z.object({
 })
 const PathInput = z.object({ path: z.string().min(1) })
 const TeamInput = z.object({ team: z.string().min(1) })
+const SessionInput = z.object({ sessionID: z.string().min(1) })
 
 export const HkUi = Rpc.define({
   id: "oc-bot",
   methods: {
     // core (v0)
     orgTree: {
-      input: json(NoInput),
+      // No input: an empty schema accepts the missing input the window sends.
+      input: {},
       output: json(Tree),
     },
     agentCard: {
@@ -58,23 +61,27 @@ export const HkUi = Rpc.define({
       },
     },
     health: {
-      input: json(NoInput),
+      // No input: an empty schema accepts the missing input the window sends.
+      input: {},
       output: json(Health),
     },
     reload: {
-      input: json(NoInput),
+      // No input: an empty schema accepts the missing input the window sends.
+      input: {},
       output: json(Health),
     },
 
     // status (feature: status)
     status: {
-      input: json(NoInput),
+      // No input: an empty schema accepts the missing input the window sends.
+      input: {},
       output: json(StatusSnapshot),
     },
 
     // approvals (feature: approvals)
     approvalsList: {
-      input: json(NoInput),
+      // No input: an empty schema accepts the missing input the window sends.
+      input: {},
       output: json(ApprovalList),
     },
     approvalsReply: {
@@ -120,9 +127,22 @@ export const HkUi = Rpc.define({
       },
     },
 
+    // avatars (feature: avatars)
+    agentAvatar: {
+      input: json(AgentIdInput),
+      output: json(AgentAvatar),
+    },
+
+    // chats (feature: chats)
+    chatInfo: {
+      input: json(SessionInput),
+      output: json(ChatInfo),
+    },
+
     // agenda (feature: agenda)
     agenda: {
-      input: json(NoInput),
+      // No input: an empty schema accepts the missing input the window sends.
+      input: {},
       output: json(Agenda),
     },
   },

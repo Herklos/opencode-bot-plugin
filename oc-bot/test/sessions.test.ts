@@ -1,14 +1,15 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { AgentUnavailable, openAgentSession, sessionTitle, storageKey, type SessionRow } from "../src/sessions.ts"
+import { AgentUnavailable, latestByAgent, openAgentSession, type SessionRow } from "../src/sessions.ts"
 
-// In-memory fake of the three ports. `sessions` is the set of sessions that exist.
-function fakes(initial: SessionRow[] = [], agents: string[] = ["growth/chief"]) {
-  const sessions = new Map<string, SessionRow & { agent?: string; directory?: string }>()
-  for (const s of initial) sessions.set(s.id, s)
+// Fake ports. `rows` is every session the server knows; `page` returns them for one
+// directory, in pages of `pageSize`, the way the real list does.
+function fakes(rows: SessionRow[] = [], agents: string[] = ["growth/chief"], pageSize = 100) {
+  const sessions = new Map<string, SessionRow & { directory: string }>()
+  for (const r of rows) sessions.set(r.id, { ...r, directory: (r as { directory?: string }).directory ?? "/repo" })
   const store = new Map<string, unknown>()
   let counter = 0
-  const calls = { create: 0, page: 0 }
+  const calls = { create: 0 }
   return {
     sessions,
     store,
@@ -18,14 +19,16 @@ function fakes(initial: SessionRow[] = [], agents: string[] = ["growth/chief"]) 
         async get(id: string) {
           return sessions.get(id)
         },
-        async page({ directory, search }: { directory: string; search: string }) {
-          calls.page++
-          const data = [...sessions.values()].filter((s) => s.directory === directory && s.title?.includes(search))
-          return { data, next: undefined }
+        async page({ directory, cursor }: { directory: string; cursor?: unknown }) {
+          const all = [...sessions.values()].filter((s) => s.directory === directory)
+          const start = typeof cursor === "number" ? cursor : 0
+          const data = all.slice(start, start + pageSize)
+          const next = start + pageSize < all.length ? start + pageSize : undefined
+          return { data, next }
         },
         async create({ title, agent, directory }: { title: string; agent: string; directory: string }) {
           calls.create++
-          const row = { id: `ses_${++counter}`, title, agent, directory }
+          const row = { id: `ses_${++counter}`, title, agent, updated: 1_000_000 + counter, directory }
           sessions.set(row.id, row)
           return row
         },
@@ -45,7 +48,7 @@ function fakes(initial: SessionRow[] = [], agents: string[] = ["growth/chief"]) 
 
 const DIR = "/repo"
 
-test("first open creates a titled session with the agent selected", async () => {
+test("first open creates a chat with the agent selected and remembers it", async () => {
   const f = fakes()
   const r = await openAgentSession(f.deps, { agentID: "growth/chief", directory: DIR })
   assert.equal(r.created, true)
@@ -53,10 +56,10 @@ test("first open creates a titled session with the agent selected", async () => 
   const row = f.sessions.get(r.sessionID)!
   assert.equal(row.agent, "growth/chief")
   assert.equal(row.directory, DIR)
-  assert.equal(f.store.get(storageKey("growth/chief")), r.sessionID)
+  assert.equal(f.store.get("session:growth/chief"), r.sessionID)
 })
 
-test("second open reuses the same session", async () => {
+test("second open reuses the latest chat instead of creating one", async () => {
   const f = fakes()
   const first = await openAgentSession(f.deps, { agentID: "growth/chief", directory: DIR })
   const second = await openAgentSession(f.deps, { agentID: "growth/chief", directory: DIR })
@@ -65,24 +68,41 @@ test("second open reuses the same session", async () => {
   assert.equal(f.calls.create, 1)
 })
 
-test("a stored id that no longer exists is replaced by a search by title", async () => {
-  const f = fakes([{ id: "ses_old", title: sessionTitle("growth/chief"), directory: DIR } as SessionRow])
-  f.store.set(storageKey("growth/chief"), "ses_gone")
+test("opens the most recently updated chat with the agent, not the first one", async () => {
+  const f = fakes([
+    { id: "old", title: "agent:growth/chief", agent: "growth/chief", updated: 100, directory: DIR } as SessionRow,
+    { id: "new", title: "Some renamed thread", agent: "growth/chief", updated: 900, directory: DIR } as SessionRow,
+    { id: "mid", title: "agent:growth/chief", agent: "growth/chief", updated: 500, directory: DIR } as SessionRow,
+  ])
   const r = await openAgentSession(f.deps, { agentID: "growth/chief", directory: DIR })
-  assert.equal(r.sessionID, "ses_old")
+  assert.equal(r.sessionID, "new")
   assert.equal(r.created, false)
+  assert.equal(r.title, "Some renamed thread")
   assert.equal(f.calls.create, 0)
-  assert.equal(f.store.get(storageKey("growth/chief")), "ses_old")
 })
 
-test("only sessions in the same directory are reused", async () => {
-  const f = fakes([{ id: "ses_other", title: sessionTitle("growth/chief"), directory: "/elsewhere" } as SessionRow])
+test("chats of other agents and other directories are ignored", async () => {
+  const f = fakes([
+    { id: "other-agent", title: "agent:growth/specialist-a", agent: "growth/specialist-a", updated: 999, directory: DIR } as SessionRow,
+    { id: "other-dir", title: "agent:growth/chief", agent: "growth/chief", updated: 999, directory: "/elsewhere" } as SessionRow,
+  ])
   const r = await openAgentSession(f.deps, { agentID: "growth/chief", directory: DIR })
-  assert.notEqual(r.sessionID, "ses_other")
   assert.equal(r.created, true)
+  assert.notEqual(r.sessionID, "other-agent")
+  assert.notEqual(r.sessionID, "other-dir")
 })
 
-test("an agent OpenCode does not load is refused, and no session is created", async () => {
+test("latestByAgent follows the cursor across pages", async () => {
+  const rows: SessionRow[] = []
+  for (let i = 0; i < 7; i++) {
+    rows.push({ id: `s${i}`, title: "x", agent: "growth/chief", updated: i, directory: DIR } as SessionRow)
+  }
+  const f = fakes(rows, ["growth/chief"], 3)
+  const best = await latestByAgent(f.deps.session, DIR, "growth/chief")
+  assert.equal(best?.id, "s6")
+})
+
+test("an agent OpenCode does not load is refused, and no chat is created", async () => {
   const f = fakes([], [])
   await assert.rejects(
     openAgentSession(f.deps, { agentID: "growth/chief", directory: DIR }),

@@ -34,7 +34,7 @@ export function AgendaView(props: { api: () => Api; t: (key: string) => string }
     return value && value !== key ? value : (FALLBACK[key] ?? key)
   }
 
-  const [data, { refetch }] = createResource(() => props.api().agenda())
+  const [data, { refetch }] = createResource(() => props.api().agenda({}))
   const timer = setInterval(() => void refetch(), POLL_MS)
   onCleanup(() => clearInterval(timer))
 

@@ -60,3 +60,19 @@ Check it loaded with `opencode api get /api/plugin` (look for `oc-bot`, status
   rest still loads.
 
 See `../docs/v0-plan.md` for the design, and §13 for what was verified.
+
+## Avatars
+
+Put an image at `avatars/<agent-id>.<ext>` in the agents repo, for example
+`avatars/growth/chief.png`. Supported: png, jpg, jpeg, webp, gif, svg. Keep
+files under 512 KB. Press **Reload** in the roster to show a new avatar. Agents
+without a file show their initials.
+
+## Chats
+
+- **Open chat** on an agent opens its most recently updated chat. A new chat
+  starts only when the agent has none yet.
+- **Open room** on a team does the same for the team's room.
+- **Recent chats** lists the latest agent and room chats, newest first.
+- The pill above the composer shows the agent or room behind an open chat,
+  with its state, running workers, and waiting approvals.

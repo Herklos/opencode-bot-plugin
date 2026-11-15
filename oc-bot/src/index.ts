@@ -12,6 +12,8 @@ import { listApprovals, replyApproval } from "./features/approvals/approvals.ts"
 import { memoryIndex, logsRecent, logsRead } from "./features/memory/memory.ts"
 import { openRoom, registerRoomHooks } from "./features/rooms/rooms.ts"
 import { agenda } from "./features/agenda/agenda.ts"
+import { chatInfo, type Live } from "./features/chats/chats.ts"
+import { agentAvatar } from "./features/avatars/avatars.ts"
 
 export default Plugin.define({
   id: "oc-bot",
@@ -39,20 +41,20 @@ export default Plugin.define({
       async get(sessionID) {
         try {
           const s = await ctx.session.get({ sessionID: sessionID as never })
-          return { id: String(s.id), title: s.title ?? null }
+          return { id: String(s.id), title: s.title ?? null, agent: s.agent ? String(s.agent) : null, updated: toMs(s.time?.updated) }
         } catch {
           return undefined
         }
       },
-      async page({ directory, search, cursor }) {
-        const page = await ctx.session.list({
-          directory: directory as never,
-          search,
-          limit: 100,
-          cursor: cursor as never,
-        })
+      async page({ directory, cursor }) {
+        const page = await ctx.session.list({ directory: directory as never, limit: 100, cursor: cursor as never })
         return {
-          data: page.data.map((s) => ({ id: String(s.id), title: s.title ?? null })),
+          data: page.data.map((s) => ({
+            id: String(s.id),
+            title: s.title ?? null,
+            agent: s.agent ? String(s.agent) : null,
+            updated: toMs(s.time?.updated),
+          })),
           next: page.cursor.next,
         }
       },
@@ -62,7 +64,7 @@ export default Plugin.define({
           agent: agent as never,
           location: { directory: directory as never },
         })
-        return { id: String(s.id), title: s.title ?? null }
+        return { id: String(s.id), title: s.title ?? null, agent, updated: Date.now() }
       },
     }
 
@@ -77,6 +79,8 @@ export default Plugin.define({
         throw err
       }
     }
+
+    const live: Live = (agentID) => status.liveOf(agentID)
 
     const registration = await ctx.rpc.register(HkUi, {
       async orgTree() {
@@ -163,6 +167,16 @@ export default Plugin.define({
       async agenda() {
         return agenda(deps)
       },
+
+      async agentAvatar(raw) {
+        const input = raw as { id: string }
+        return agentAvatar(repo, input.id)
+      },
+
+      async chatInfo(raw) {
+        const input = raw as { sessionID: string }
+        return chatInfo(deps, live, input.sessionID)
+      },
     })
 
     return () => {
@@ -172,3 +186,9 @@ export default Plugin.define({
     }
   },
 })
+
+// Session times arrive as ISO strings or numbers depending on the API layer.
+function toMs(value: unknown): number | null {
+  const ms = new Date(typeof value === "number" || typeof value === "string" ? value : NaN).getTime()
+  return Number.isNaN(ms) ? null : ms
+}

@@ -136,6 +136,12 @@ export class StatusService {
     return { agents, live, updatedAt: new Date().toISOString() }
   }
 
+  // Synchronous read of one agent's current state, for other features. Never waits for a read.
+  liveOf(agentID: string): { state: ReturnType<typeof stateOf>; workers: number } {
+    const a = this.aggregate().get(agentID)
+    return { state: stateOf(a), workers: a?.workers ?? 0 }
+  }
+
   // Reads every recent session of the repo directory, and the permission requests of the running ones.
   async read(): Promise<void> {
     this.touched.clear()
