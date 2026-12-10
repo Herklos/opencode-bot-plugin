@@ -1,5 +1,9 @@
 # opencode-bots
 
+
+Replaced by https://github.com/Herklos/OpenBoard
+
+
 OpenCode plugins for running a multi-agent organization: a read-only bot
 roster and per-agent chat in OpenCode Desktop (`oc-bot`), with more plugins to
 come.
